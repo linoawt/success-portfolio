@@ -1,0 +1,314 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Azibapu Success Elijah Portfolio & Lino Studios CMS",
+  "description": "Public portfolio content managed strictly by the verified owner account, plus a private write-only contact inquiry inbox.",
+  "entities": {
+    "siteSettings": {
+      "description": "Editable global profile, hero copy, Lino Studios overview, and marquee items.",
+      "properties": {
+        "firstName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "accentMiddleName": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "lastName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "shortBrand": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "eyebrow": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "tagline": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "bio": { "type": "string", "minLength": 1, "maxLength": 900 },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$"
+        },
+        "location": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "availability": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "studioName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "studioRole": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "studioDescription": { "type": "string", "minLength": 1, "maxLength": 900 },
+        "studioQuote": { "type": "string", "minLength": 1, "maxLength": 360 },
+        "resumeSummary": { "type": "string", "minLength": 1, "maxLength": 900 },
+        "portraitUrl": {
+          "type": "string",
+          "maxLength": 600,
+          "pattern": "^($|https?://[^\\s]+$|/[a-zA-Z0-9_./-]+$)"
+        },
+        "studioImageUrl": {
+          "type": "string",
+          "maxLength": 600,
+          "pattern": "^($|https?://[^\\s]+$|/[a-zA-Z0-9_./-]+$)"
+        },
+        "marqueeItems": {
+          "type": "array",
+          "maxItems": 60,
+          "items": { "type": "string", "minLength": 1, "maxLength": 60 }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "firstName",
+        "accentMiddleName",
+        "lastName",
+        "shortBrand",
+        "eyebrow",
+        "tagline",
+        "bio",
+        "ownerEmail",
+        "location",
+        "availability",
+        "studioName",
+        "studioRole",
+        "studioDescription",
+        "studioQuote",
+        "resumeSummary",
+        "portraitUrl",
+        "studioImageUrl",
+        "marqueeItems",
+        "updatedAt"
+      ]
+    },
+    "project": {
+      "description": "Portfolio project showcase item.",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": {
+          "type": "string",
+          "enum": ["Software", "Cybersecurity", "Graphic Design", "Illustration"]
+        },
+        "year": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[0-9]{4}(-[0-9]{4})?$" },
+        "client": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 360 },
+        "overview": { "type": "string", "minLength": 1, "maxLength": 1400 },
+        "outcome": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "deliverables": {
+          "type": "array",
+          "maxItems": 12,
+          "items": { "type": "string", "minLength": 1, "maxLength": 80 }
+        },
+        "tools": {
+          "type": "array",
+          "maxItems": 15,
+          "items": { "type": "string", "minLength": 1, "maxLength": 60 }
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 600,
+          "pattern": "^($|https?://[^\\s]+$|/[a-zA-Z0-9_./-]+$)"
+        },
+        "imageAlt": { "type": "string", "minLength": 0, "maxLength": 280 },
+        "svgVariant": {
+          "type": "string",
+          "enum": ["none", "security-matrix", "illustration-orbit"]
+        },
+        "featured": { "type": "boolean" },
+        "order": { "type": "integer", "minimum": 0, "maximum": 999 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "category",
+        "year",
+        "client",
+        "role",
+        "summary",
+        "overview",
+        "outcome",
+        "deliverables",
+        "tools",
+        "imageUrl",
+        "imageAlt",
+        "svgVariant",
+        "featured",
+        "order",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "skill": {
+      "description": "Core skill discipline shown in the capabilities section.",
+      "properties": {
+        "index": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 360 },
+        "capabilities": {
+          "type": "array",
+          "maxItems": 12,
+          "items": { "type": "string", "minLength": 1, "maxLength": 160 }
+        },
+        "tooling": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "iconKey": {
+          "type": "string",
+          "enum": ["software", "security", "design", "illustration", "lino"]
+        },
+        "order": { "type": "integer", "minimum": 0, "maximum": 999 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "index",
+        "title",
+        "summary",
+        "capabilities",
+        "tooling",
+        "iconKey",
+        "order",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "venture": {
+      "description": "Lino Studios core venture card.",
+      "properties": {
+        "index": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "focus": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 450 },
+        "disciplineTarget": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "iconKey": {
+          "type": "string",
+          "enum": ["software", "security", "design", "illustration", "lino"]
+        },
+        "order": { "type": "integer", "minimum": 0, "maximum": 999 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "index",
+        "name",
+        "focus",
+        "description",
+        "disciplineTarget",
+        "iconKey",
+        "order",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "experience": {
+      "description": "Resume and career timeline entry.",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "organization": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "period": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "highlights": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "type": "string", "minLength": 1, "maxLength": 320 }
+        },
+        "order": { "type": "integer", "minimum": 0, "maximum": 999 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "organization",
+        "period",
+        "highlights",
+        "order",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "media": {
+      "description": "Optimized raster image asset uploaded by the verified owner account.",
+      "properties": {
+        "dataUrl": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 750000,
+          "pattern": "^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$"
+        },
+        "contentType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp"]
+        },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "width": { "type": "integer", "minimum": 1, "maximum": 4096 },
+        "height": { "type": "integer", "minimum": 1, "maximum": 4096 },
+        "sizeBytes": { "type": "integer", "minimum": 1, "maximum": 560000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "dataUrl",
+        "contentType",
+        "fileName",
+        "width",
+        "height",
+        "sizeBytes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "inquiry": {
+      "description": "Private contact form submission stored strictly for the owner admin inbox.",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$"
+        },
+        "discipline": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 12, "maxLength": 4000 },
+        "status": {
+          "type": "string",
+          "enum": ["new", "read", "replied", "archived"]
+        },
+        "adminNote": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "email",
+        "discipline",
+        "message",
+        "status",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/siteSettings/{settingId}": {
+      "entity": "siteSettings",
+      "description": "Global editable portfolio settings; canonical document ID is 'main'.",
+      "access": { "read": "public", "write": "admin" }
+    },
+    "/projects/{projectId}": {
+      "entity": "project",
+      "description": "Published portfolio projects.",
+      "access": { "read": "public", "write": "admin" }
+    },
+    "/skills/{skillId}": {
+      "entity": "skill",
+      "description": "Core disciplines and capabilities.",
+      "access": { "read": "public", "write": "admin" }
+    },
+    "/ventures/{ventureId}": {
+      "entity": "venture",
+      "description": "Lino Studios core ventures.",
+      "access": { "read": "public", "write": "admin" }
+    },
+    "/experience/{expId}": {
+      "entity": "experience",
+      "description": "Resume experience entries.",
+      "access": { "read": "public", "write": "admin" }
+    },
+    "/media/{mediaId}": {
+      "entity": "media",
+      "description": "Uploaded raster images; public single-item read for portfolio display, strictly admin-only list/create/update/delete.",
+      "access": { "get": "public", "list": "admin", "write": "admin" }
+    },
+    "/inquiries/{inquiryId}": {
+      "entity": "inquiry",
+      "description": "Public write-only contact form submissions; strictly owner-only read/update/delete.",
+      "access": { "create": "public", "read": "admin", "update": "admin", "delete": "admin" }
+    }
+  }
+}

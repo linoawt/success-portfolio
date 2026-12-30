@@ -1,0 +1,367 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny catch-all (fail closed on every undeclared path)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security & Validation Helpers ---
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isAuthenticated()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail()
+        && request.auth.token.email.lower() == 'azibapusuccess@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 254
+        && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$');
+    }
+
+    function isValidUrl(url) {
+      return url is string
+        && url.size() <= 600
+        && (url == ''
+          || url.matches('^https?://[^\\s]+$')
+          || url.matches('^media:[a-zA-Z0-9_-]{1,128}$')
+          || (url.matches('^/[a-zA-Z0-9_.-][a-zA-Z0-9_./-]*$') && !url.matches('.*\\.\\..*')));
+    }
+
+    function isValidMedia(data) {
+      return data.contentType in ['image/jpeg', 'image/png', 'image/webp']
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 32
+        && data.dataUrl.size() <= 750000
+        && data.dataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        && isValidString(data.fileName, 1, 160)
+        && data.width is int && data.width > 0 && data.width <= 4096
+        && data.height is int && data.height > 0 && data.height <= 4096
+        && data.sizeBytes is int && data.sizeBytes > 0 && data.sizeBytes <= 560000
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidStringList(val, maxItems, maxItemLen) {
+      return val is list
+        && val.size() <= maxItems
+        && (val.size() == 0
+          || (val[0] is string && val[0].size() >= 1 && val[0].size() <= maxItemLen));
+    }
+
+    function isValidOrder(val) {
+      return val is int && val >= 0 && val <= 999;
+    }
+
+    function isValidIconKey(val) {
+      return val in ['software', 'security', 'design', 'illustration', 'lino'];
+    }
+
+    function isValidSiteSettings(data) {
+      return isValidString(data.firstName, 1, 60)
+        && isValidString(data.accentMiddleName, 0, 60)
+        && isValidString(data.lastName, 1, 60)
+        && isValidString(data.shortBrand, 1, 60)
+        && isValidString(data.eyebrow, 1, 140)
+        && isValidString(data.tagline, 1, 140)
+        && isValidString(data.bio, 1, 900)
+        && isValidEmail(data.ownerEmail)
+        && isValidString(data.location, 1, 120)
+        && isValidString(data.availability, 1, 180)
+        && isValidString(data.studioName, 1, 80)
+        && isValidString(data.studioRole, 1, 120)
+        && isValidString(data.studioDescription, 1, 900)
+        && isValidString(data.studioQuote, 1, 360)
+        && isValidString(data.resumeSummary, 1, 900)
+        && isValidUrl(data.portraitUrl)
+        && isValidUrl(data.studioImageUrl)
+        && isValidStringList(data.marqueeItems, 60, 60)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidProject(data) {
+      return isValidString(data.title, 2, 120)
+        && data.category in ['Software', 'Cybersecurity', 'Graphic Design', 'Illustration']
+        && data.year is string
+        && data.year.matches('^[0-9]{4}(-[0-9]{4})?$')
+        && isValidString(data.client, 1, 120)
+        && isValidString(data.role, 1, 120)
+        && isValidString(data.summary, 1, 360)
+        && isValidString(data.overview, 1, 1400)
+        && isValidString(data.outcome, 1, 600)
+        && isValidStringList(data.deliverables, 12, 80)
+        && isValidStringList(data.tools, 15, 60)
+        && isValidUrl(data.imageUrl)
+        && isValidString(data.imageAlt, 0, 280)
+        && data.svgVariant in ['none', 'security-matrix', 'illustration-orbit']
+        && data.featured is bool
+        && isValidOrder(data.order)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSkill(data) {
+      return isValidString(data.index, 1, 10)
+        && isValidString(data.title, 2, 80)
+        && isValidString(data.summary, 1, 360)
+        && isValidStringList(data.capabilities, 12, 160)
+        && isValidString(data.tooling, 1, 300)
+        && isValidIconKey(data.iconKey)
+        && isValidOrder(data.order)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidVenture(data) {
+      return isValidString(data.index, 1, 10)
+        && isValidString(data.name, 2, 80)
+        && isValidString(data.focus, 1, 100)
+        && isValidString(data.description, 1, 450)
+        && isValidString(data.disciplineTarget, 1, 80)
+        && isValidIconKey(data.iconKey)
+        && isValidOrder(data.order)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidExperience(data) {
+      return isValidString(data.title, 2, 120)
+        && isValidString(data.organization, 1, 120)
+        && isValidString(data.period, 1, 60)
+        && isValidStringList(data.highlights, 10, 320)
+        && isValidOrder(data.order)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidNewInquiry(data) {
+      return isValidString(data.name, 2, 120)
+        && isValidEmail(data.email)
+        && isValidString(data.discipline, 2, 120)
+        && isValidString(data.message, 12, 4000)
+        && data.status == 'new'
+        && data.adminNote == ''
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidInquiryUpdate(data) {
+      return data.status in ['new', 'read', 'replied', 'archived']
+        && isValidString(data.adminNote, 0, 1000)
+        && data.updatedAt == request.time
+        && data.name == resource.data.name
+        && data.email == resource.data.email
+        && data.discipline == resource.data.discipline
+        && data.message == resource.data.message
+        && data.createdAt == resource.data.createdAt;
+    }
+
+    // --- Public Portfolio CMS Collections (Admin-only writes) ---
+    match /siteSettings/{settingId} {
+      allow get: if settingId == 'main';
+      allow list: if false;
+      allow create: if isAdmin()
+        && settingId == 'main'
+        && request.resource.data.keys().hasAll([
+          'firstName', 'accentMiddleName', 'lastName', 'shortBrand',
+          'eyebrow', 'tagline', 'bio', 'ownerEmail', 'location',
+          'availability', 'studioName', 'studioRole', 'studioDescription',
+          'studioQuote', 'resumeSummary', 'portraitUrl', 'studioImageUrl',
+          'marqueeItems', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'firstName', 'accentMiddleName', 'lastName', 'shortBrand',
+          'eyebrow', 'tagline', 'bio', 'ownerEmail', 'location',
+          'availability', 'studioName', 'studioRole', 'studioDescription',
+          'studioQuote', 'resumeSummary', 'portraitUrl', 'studioImageUrl',
+          'marqueeItems', 'updatedAt'
+        ])
+        && isValidSiteSettings(request.resource.data);
+      allow update: if isAdmin()
+        && settingId == 'main'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'firstName', 'accentMiddleName', 'lastName', 'shortBrand',
+          'eyebrow', 'tagline', 'bio', 'ownerEmail', 'location',
+          'availability', 'studioName', 'studioRole', 'studioDescription',
+          'studioQuote', 'resumeSummary', 'portraitUrl', 'studioImageUrl',
+          'marqueeItems', 'updatedAt'
+        ])
+        && isValidSiteSettings(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /projects/{projectId} {
+      allow get, list: if true;
+      allow create: if isAdmin()
+        && isValidId(projectId)
+        && request.resource.data.keys().hasAll([
+          'title', 'category', 'year', 'client', 'role', 'summary',
+          'overview', 'outcome', 'deliverables', 'tools', 'imageUrl',
+          'imageAlt', 'svgVariant', 'featured', 'order', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'title', 'category', 'year', 'client', 'role', 'summary',
+          'overview', 'outcome', 'deliverables', 'tools', 'imageUrl',
+          'imageAlt', 'svgVariant', 'featured', 'order', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.createdAt == request.time
+        && isValidProject(request.resource.data);
+      allow update: if isAdmin()
+        && isValidId(projectId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'category', 'year', 'client', 'role', 'summary',
+          'overview', 'outcome', 'deliverables', 'tools', 'imageUrl',
+          'imageAlt', 'svgVariant', 'featured', 'order', 'updatedAt'
+        ])
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isValidProject(request.resource.data);
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    match /skills/{skillId} {
+      allow get, list: if true;
+      allow create: if isAdmin()
+        && isValidId(skillId)
+        && request.resource.data.keys().hasAll([
+          'index', 'title', 'summary', 'capabilities', 'tooling',
+          'iconKey', 'order', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'index', 'title', 'summary', 'capabilities', 'tooling',
+          'iconKey', 'order', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.createdAt == request.time
+        && isValidSkill(request.resource.data);
+      allow update: if isAdmin()
+        && isValidId(skillId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'index', 'title', 'summary', 'capabilities', 'tooling',
+          'iconKey', 'order', 'updatedAt'
+        ])
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isValidSkill(request.resource.data);
+      allow delete: if isAdmin() && isValidId(skillId);
+    }
+
+    match /ventures/{ventureId} {
+      allow get, list: if true;
+      allow create: if isAdmin()
+        && isValidId(ventureId)
+        && request.resource.data.keys().hasAll([
+          'index', 'name', 'focus', 'description', 'disciplineTarget',
+          'iconKey', 'order', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'index', 'name', 'focus', 'description', 'disciplineTarget',
+          'iconKey', 'order', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.createdAt == request.time
+        && isValidVenture(request.resource.data);
+      allow update: if isAdmin()
+        && isValidId(ventureId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'index', 'name', 'focus', 'description', 'disciplineTarget',
+          'iconKey', 'order', 'updatedAt'
+        ])
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isValidVenture(request.resource.data);
+      allow delete: if isAdmin() && isValidId(ventureId);
+    }
+
+    match /experience/{expId} {
+      allow get, list: if true;
+      allow create: if isAdmin()
+        && isValidId(expId)
+        && request.resource.data.keys().hasAll([
+          'title', 'organization', 'period', 'highlights',
+          'order', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'title', 'organization', 'period', 'highlights',
+          'order', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.createdAt == request.time
+        && isValidExperience(request.resource.data);
+      allow update: if isAdmin()
+        && isValidId(expId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'organization', 'period', 'highlights',
+          'order', 'updatedAt'
+        ])
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isValidExperience(request.resource.data);
+      allow delete: if isAdmin() && isValidId(expId);
+    }
+
+    // --- Uploaded Portfolio Media (Public individual get, Owner-only manage) ---
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(mediaId)
+        && request.resource.data.keys().hasAll([
+          'dataUrl', 'contentType', 'fileName', 'width',
+          'height', 'sizeBytes', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'dataUrl', 'contentType', 'fileName', 'width',
+          'height', 'sizeBytes', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.createdAt == request.time
+        && isValidMedia(request.resource.data);
+      allow update: if isAdmin()
+        && isValidId(mediaId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'dataUrl', 'contentType', 'fileName', 'width',
+          'height', 'sizeBytes', 'updatedAt'
+        ])
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isValidMedia(request.resource.data);
+      allow delete: if isAdmin() && isValidId(mediaId);
+    }
+
+    // --- Private Contact Inquiries (Public Write-Only, Admin-Only Read/Manage) ---
+    match /inquiries/{inquiryId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(inquiryId)
+        && request.resource.data.keys().hasAll([
+          'name', 'email', 'discipline', 'message',
+          'status', 'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'name', 'email', 'discipline', 'message',
+          'status', 'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidNewInquiry(request.resource.data);
+      allow update: if isAdmin()
+        && isValidId(inquiryId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'adminNote', 'updatedAt'
+        ])
+        && isValidInquiryUpdate(request.resource.data);
+      allow delete: if isAdmin() && isValidId(inquiryId);
+    }
+  }
+}

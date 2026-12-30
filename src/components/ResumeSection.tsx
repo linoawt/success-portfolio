@@ -1,12 +1,19 @@
 import { Check, Download, FileText } from 'lucide-react';
-import { RESUME_DATA } from '../data/portfolioData';
+import type { CmsExperience } from '../types/cms';
 
 interface ResumeSectionProps {
+  studioName: string;
+  experience: CmsExperience[];
   onDownloadResume: () => void;
   downloadStatus: 'idle' | 'downloaded';
 }
 
-export function ResumeSection({ onDownloadResume, downloadStatus }: ResumeSectionProps) {
+export function ResumeSection({
+  studioName,
+  experience,
+  onDownloadResume,
+  downloadStatus,
+}: ResumeSectionProps) {
   return (
     <section
       id="resume"
@@ -25,8 +32,8 @@ export function ResumeSection({ onDownloadResume, downloadStatus }: ResumeSectio
               Experience &amp; Downloadable Resume
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-[var(--ink-muted)]">
-              Download a concise, print-ready PDF detailing my executive leadership at
-              Lino Studios, technical stack, security practice, and selected visual work.
+              Download a concise, print-ready PDF detailing my executive leadership at{' '}
+              {studioName}, technical stack, security practice, and selected visual work.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -51,15 +58,15 @@ export function ResumeSection({ onDownloadResume, downloadStatus }: ResumeSectio
 
             <div className="mt-4 flex items-center gap-2 text-xs text-[var(--ink-subtle)]">
               <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Azibapu_Success_Elijah_Resume.pdf · Updated 2026</span>
+              <span>Azibapu_Success_Elijah_Resume.pdf · Live Synced</span>
             </div>
           </div>
 
           {/* Right column: Clean timeline of career experience */}
           <div className="lg:col-span-7">
             <div className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
-              {RESUME_DATA.experience.map((role) => (
-                <div key={`${role.title}-${role.organization}`} className="py-6 first:pt-6 last:pb-6">
+              {experience.map((role) => (
+                <div key={role.id} className="py-6 first:pt-6 last:pb-6">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h3 className="font-display text-lg font-semibold text-[var(--ink)]">
                       {role.title}

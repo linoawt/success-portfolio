@@ -10,7 +10,7 @@ import {
   validateContactForm,
   type ProjectItem,
 } from './portfolioLogic';
-import { RESUME_DATA } from '../data/portfolioData';
+import { MARQUEE_ITEMS, RESUME_DATA } from '../data/portfolioData';
 
 const SAMPLE_PROJECTS: ProjectItem[] = [
   {
@@ -136,4 +136,38 @@ test('buildResumePdfBytes creates a valid PDF 1.4 document with key content', ()
   assert.ok(text.includes('Lino Studios'));
   assert.ok(text.includes('Azibapusuccess@gmail.com'));
   assert.ok(text.includes('xref'));
+});
+
+test('MARQUEE_ITEMS contains unique services without UX/UI and within Firestore limit', () => {
+  assert.ok(MARQUEE_ITEMS.length >= 30 && MARQUEE_ITEMS.length <= 60);
+  const normalized = MARQUEE_ITEMS.map((item) => item.toLowerCase().trim());
+  assert.equal(new Set(normalized).size, MARQUEE_ITEMS.length);
+  for (const item of normalized) {
+    assert.ok(!/\bux\b|\bui\b|ui\/ux|ux\/ui/.test(item), `Unexpected UX/UI entry: ${item}`);
+  }
+  const required = [
+    'Brand Identity Design',
+    'Logo Systems',
+    'Brand Guidelines',
+    'Visual Communication',
+    'Print Design',
+    'Marketing & Advertising',
+    'Social Media Design',
+    'Ethical Hacking',
+    'SOC Analysis',
+    'GRC & Compliance',
+    'Portrait Illustration',
+    'Character Design',
+    'Cartoon Design',
+    'Album Cover Art',
+    'PHP & Laravel',
+    'MERN Stack',
+    'Node.js',
+    'Express.js',
+    'MongoDB',
+    'SQL Databases',
+  ];
+  for (const req of required) {
+    assert.ok(MARQUEE_ITEMS.includes(req), `Missing expected marquee item: ${req}`);
+  }
 });

@@ -1,19 +1,25 @@
-import { SKILL_DISCIPLINES } from '../data/portfolioData';
+import type { CmsSkill, IconKey } from '../types/cms';
 import {
   DesignVectorIcon,
   IllustrationVectorIcon,
+  LinoStudioVectorIcon,
   SecurityVectorIcon,
   SoftwareVectorIcon,
 } from './BrandIcons';
 
-const SKILL_ICONS: Record<string, typeof SoftwareVectorIcon> = {
-  'Software Development': SoftwareVectorIcon,
-  Cybersecurity: SecurityVectorIcon,
-  'Graphic Design': DesignVectorIcon,
-  'Digital Illustration': IllustrationVectorIcon,
+interface SkillsSectionProps {
+  skills: CmsSkill[];
+}
+
+const ICON_MAP: Record<IconKey, typeof SoftwareVectorIcon> = {
+  software: SoftwareVectorIcon,
+  security: SecurityVectorIcon,
+  design: DesignVectorIcon,
+  illustration: IllustrationVectorIcon,
+  lino: LinoStudioVectorIcon,
 };
 
-export function SkillsSection() {
+export function SkillsSection({ skills }: SkillsSectionProps) {
   return (
     <section
       id="skills"
@@ -26,7 +32,7 @@ export function SkillsSection() {
           id="skills-heading"
           className="font-display headline-balance mt-2 text-3xl font-bold tracking-tight text-[var(--ink)] sm:text-4xl"
         >
-          Four Disciplines, One Integrated Practice
+          Core Disciplines, One Integrated Practice
         </h2>
         <p className="mt-4 text-sm leading-relaxed text-[var(--ink-muted)] sm:text-base">
           Bridging engineering rigor, defensive security mindset, and graphic artistry
@@ -36,11 +42,11 @@ export function SkillsSection() {
 
       {/* 2x2 architectural grid with bespoke vector discipline icons */}
       <div className="mt-12 grid grid-cols-1 gap-x-12 gap-y-12 md:grid-cols-2">
-        {SKILL_DISCIPLINES.map((discipline) => {
-          const IconComponent = SKILL_ICONS[discipline.title] || SoftwareVectorIcon;
+        {skills.map((discipline) => {
+          const IconComponent = ICON_MAP[discipline.iconKey] || SoftwareVectorIcon;
           return (
             <div
-              key={discipline.title}
+              key={discipline.id}
               className="flex flex-col justify-between border-b border-[var(--border)] pb-10"
             >
               <div>

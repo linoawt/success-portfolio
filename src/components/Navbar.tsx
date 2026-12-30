@@ -7,6 +7,7 @@ import { AzibapuLogoMark } from './BrandIcons';
 interface NavbarProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
+  brandName?: string;
 }
 
 const NAV_LINKS = [
@@ -17,7 +18,7 @@ const NAV_LINKS = [
   { label: 'Contact', href: '#contact' },
 ];
 
-export function Navbar({ theme, onToggleTheme }: NavbarProps) {
+export function Navbar({ theme, onToggleTheme, brandName }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -56,7 +57,7 @@ export function Navbar({ theme, onToggleTheme }: NavbarProps) {
         >
           <AzibapuLogoMark className="h-8 w-8 shrink-0 transition-transform duration-200 group-hover:scale-105" />
           <span className="font-display text-[17px] font-semibold tracking-tight text-[var(--ink)] group-hover:opacity-85 transition-opacity">
-            {OWNER.shortBrand}
+            {brandName || OWNER.shortBrand}
           </span>
         </a>
 

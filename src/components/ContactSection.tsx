@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Check, Copy, Mail, Send } from 'lucide-react';
-import { INQUIRY_DISCIPLINES, OWNER } from '../data/portfolioData';
+import { AlertCircle, Check, Copy, Loader2, Mail, Send } from 'lucide-react';
+import { INQUIRY_DISCIPLINES } from '../data/portfolioData';
+import { submitPublicInquiry } from '../lib/portfolioStore';
+import type { SiteSettings } from '../types/cms';
 import {
   formatMailtoHref,
   validateContactForm,
@@ -9,23 +11,27 @@ import {
 } from '../utils/portfolioLogic';
 
 interface ContactSectionProps {
+  settings: SiteSettings;
   selectedDiscipline: string;
   onDisciplineChange: (discipline: string) => void;
-  recentInquiries: SubmittedInquiry[];
-  onSubmitInquiry: (inquiry: SubmittedInquiry) => void;
+}
+
+interface ConfirmationState extends SubmittedInquiry {
+  emailDispatched: boolean;
 }
 
 export function ContactSection({
+  settings,
   selectedDiscipline,
   onDisciplineChange,
-  recentInquiries,
-  onSubmitInquiry,
 }: ContactSectionProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState<Partial<Record<keyof ContactFormInput, string>>>({});
-  const [submitted, setSubmitted] = useState<SubmittedInquiry | null>(null);
+  const [submitError, setSubmitError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState<ConfirmationState | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
   useEffect(() => {
@@ -36,15 +42,16 @@ export function ContactSection({
 
   const handleCopyEmail = async () => {
     try {
-      await navigator.clipboard.writeText(OWNER.email);
+      await navigator.clipboard.writeText(settings.ownerEmail);
       setCopiedEmail(true);
     } catch {
       setCopiedEmail(true);
     }
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setSubmitError('');
     const input: ContactFormInput = {
       name,
       email,
@@ -59,26 +66,31 @@ export function ContactSection({
     }
 
     setErrors({});
-    const entry: SubmittedInquiry = {
-      id: `inq-${Date.now()}`,
-      name: input.name.trim(),
-      email: input.email.trim(),
-      discipline: input.discipline.trim(),
-      message: input.message.trim(),
-      submittedAt: new Date().toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-      }),
-    };
-
-    onSubmitInquiry(entry);
-    setSubmitted(entry);
-    setName('');
-    setEmail('');
-    setMessage('');
+    setSubmitting(true);
+    try {
+      const saved = await submitPublicInquiry(input);
+      const entry: ConfirmationState = {
+        id: saved.id,
+        name: input.name.trim(),
+        email: input.email.trim(),
+        discipline: input.discipline.trim(),
+        message: input.message.trim(),
+        submittedAt: saved.submittedAt,
+        emailDispatched: saved.emailDispatched,
+      };
+      setSubmitted(entry);
+      setName('');
+      setEmail('');
+      setMessage('');
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error && error.message && !error.message.startsWith('{')
+          ? error.message
+          : `Unable to send your message right now. Please email ${settings.ownerEmail} directly.`
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -100,17 +112,17 @@ export function ContactSection({
           <p className="mt-4 text-sm leading-relaxed text-[var(--ink-muted)] sm:text-base">
             Reach out for software development engagements, cybersecurity reviews,
             brand identity design, bespoke illustration, or partnerships with{' '}
-            <span className="font-medium text-[var(--ink)]">Lino Studios</span>.
+            <span className="font-medium text-[var(--ink)]">{settings.studioName}</span>.
           </p>
 
           <div className="mt-8 border-t border-[var(--border)] pt-6">
             <p className="text-xs font-medium text-[var(--ink-subtle)]">Direct Email</p>
             <div className="mt-2 flex flex-wrap items-center gap-3">
               <a
-                href={`mailto:${OWNER.email}`}
+                href={`mailto:${settings.ownerEmail}`}
                 className="font-display text-lg font-semibold text-[var(--ink)] hover:text-[var(--accent)] transition-colors break-all"
               >
-                {OWNER.email}
+                {settings.ownerEmail}
               </a>
               <button
                 type="button"
@@ -135,32 +147,9 @@ export function ContactSection({
 
           <div className="mt-6 border-t border-[var(--border)] pt-6">
             <p className="text-xs font-medium text-[var(--ink-subtle)]">Location &amp; Hours</p>
-            <p className="mt-1.5 text-sm text-[var(--ink)]">{OWNER.location}</p>
-            <p className="mt-1 text-xs text-[var(--ink-muted)]">{OWNER.availability}</p>
+            <p className="mt-1.5 text-sm text-[var(--ink)]">{settings.location}</p>
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">{settings.availability}</p>
           </div>
-
-          {recentInquiries.length > 0 && (
-            <div className="mt-8 border-t border-[var(--border)] pt-6">
-              <p className="text-xs font-medium text-[var(--ink-subtle)]">
-                Saved Inquiries ({recentInquiries.length})
-              </p>
-              <ul className="mt-3 space-y-2.5 text-xs text-[var(--ink-muted)]">
-                {recentInquiries.slice(0, 3).map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex items-baseline justify-between gap-4 border-b border-[var(--border)]/60 pb-2"
-                  >
-                    <span className="truncate font-medium text-[var(--ink)]">
-                      {item.discipline}
-                    </span>
-                    <span className="shrink-0 font-mono-num text-[var(--ink-subtle)]">
-                      {item.submittedAt}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
         </div>
 
         {/* Right form column */}
@@ -175,14 +164,16 @@ export function ContactSection({
                 <Check className="h-5 w-5" aria-hidden="true" />
               </div>
               <h3 className="font-display mt-5 text-2xl font-bold tracking-tight text-[var(--ink)]">
-                Inquiry Ready &amp; Recorded
+                Message Received
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[var(--ink-muted)]">
                 Thank you, <span className="font-medium text-[var(--ink)]">{submitted.name}</span>.
-                Your message regarding{' '}
+                Your inquiry regarding{' '}
                 <span className="font-medium text-[var(--ink)]">{submitted.discipline}</span>{' '}
-                has been saved on this device. You can also send it straight from your
-                preferred mail client below.
+                has been securely delivered to our private inbox
+                {submitted.emailDispatched
+                  ? ` and forwarded to ${settings.ownerEmail}.`
+                  : '. You can also send a direct copy from your email client below.'}
               </p>
 
               <div className="mt-6 space-y-2 border-y border-[var(--border)] py-4 text-sm">
@@ -197,7 +188,7 @@ export function ContactSection({
 
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <a
-                  href={formatMailtoHref(OWNER.email, submitted)}
+                  href={formatMailtoHref(settings.ownerEmail, submitted)}
                   className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[var(--cta-bg)] px-5 py-2.5 text-sm font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-bg-hover)] transition-colors whitespace-nowrap shrink-0"
                 >
                   <Mail className="h-4 w-4" aria-hidden="true" />
@@ -360,16 +351,37 @@ export function ContactSection({
                 )}
               </div>
 
+              {submitError && (
+                <p
+                  role="alert"
+                  className="mt-5 flex items-center gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-medium text-red-600 dark:text-red-400"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{submitError}</span>
+                </p>
+              )}
+
               <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
                 <p className="text-xs text-[var(--ink-subtle)]">
-                  Messages save locally and prepare an email draft to {OWNER.email}.
+                  Messages go directly to our private inbox &amp; prepare a draft for{' '}
+                  {settings.ownerEmail}.
                 </p>
                 <button
                   type="submit"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[var(--cta-bg)] px-6 py-2.5 text-sm font-semibold text-[var(--cta-fg)] hover:bg-[var(--cta-bg-hover)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  disabled={submitting}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[var(--cta-bg)] px-6 py-2.5 text-sm font-semibold text-[var(--cta-fg)] hover:bg-[var(--cta-bg-hover)] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Send className="h-4 w-4" aria-hidden="true" />
-                  <span>Send Message</span>
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <span>Sending...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-4 w-4" aria-hidden="true" />
+                      <span>Send Message</span>
+                    </>
+                  )}
                 </button>
               </div>
             </form>

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Shield, Compass } from 'lucide-react';
+import { useResolvedImageUrl } from '../hooks/useResolvedImageUrl';
 import type { ProjectItem } from '../utils/portfolioLogic';
 
 interface ProjectArtworkProps {
@@ -102,6 +103,11 @@ function IllustrationOrbitArtwork() {
 
 export function ProjectArtwork({ project, className = '' }: ProjectArtworkProps) {
   const [imageError, setImageError] = useState(false);
+  const { src: resolvedSrc } = useResolvedImageUrl(project.imageUrl);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [resolvedSrc]);
 
   if (project.svgVariant === 'security-matrix') {
     return (
@@ -119,7 +125,7 @@ export function ProjectArtwork({ project, className = '' }: ProjectArtworkProps)
     );
   }
 
-  if (!project.imageUrl || imageError) {
+  if (!project.imageUrl || !resolvedSrc || imageError) {
     return (
       <div
         className={`flex h-full w-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-[#0A162E] via-[#12264B] to-[#060D1E] p-8 text-center text-[#F1F5FA] ${className}`}
@@ -139,7 +145,7 @@ export function ProjectArtwork({ project, className = '' }: ProjectArtworkProps)
 
   return (
     <img
-      src={project.imageUrl}
+      src={resolvedSrc}
       alt={project.imageAlt}
       referrerPolicy="no-referrer"
       onError={() => setImageError(true)}

@@ -291,6 +291,59 @@ export const RESUME_DATA: ResumeData = {
 };
 
 export const MARQUEE_ITEMS = [
+  // Graphic Design & Brand Identity (excluding UX/UI)
+  'Brand Identity Design',
+  'Logo Systems',
+  'Brand Guidelines',
+  'Visual Communication',
+  'Print Design',
+  'Marketing & Advertising',
+  'Social Media Design',
+  'Packaging Design',
+  'Editorial & Publication Design',
+  'Typography & Layout',
+  'Creative Direction',
+
+  // Cybersecurity
+  'Ethical Hacking',
+  'Penetration Testing',
+  'SOC Analysis',
+  'GRC & Compliance',
+  'Threat Modeling',
+  'Vulnerability Assessment',
+  'Incident Response',
+  'Zero-Trust Architecture',
+  'Network Security',
+  'OWASP Web Hardening',
+
+  // Digital Illustration
+  'Digital Illustration',
+  'Portrait Illustration',
+  'Character Design',
+  'Cartoon Design',
+  'Album Cover Art',
+  'Editorial Artwork',
+  'Vector Illustration',
+
+  // Software Development (Web Core, MERN Stack, PHP/Laravel, SQL)
+  'Software Development',
+  'HTML5 & CSS3',
+  'JavaScript',
+  'MERN Stack',
+  'React.js',
+  'Node.js',
+  'Express.js',
+  'MongoDB',
+  'SQL Databases',
+  'PHP & Laravel',
+  'REST API Design',
+  'Full-Stack Web Apps',
+
+  // Studio
+  'Lino Studios',
+];
+
+export const LEGACY_DEFAULT_MARQUEE = [
   'Software Development',
   'Cybersecurity Architecture',
   'Graphic Design',

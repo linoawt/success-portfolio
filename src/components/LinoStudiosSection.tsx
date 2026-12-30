@@ -1,31 +1,43 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowUpRight, Compass } from 'lucide-react';
-import { LINO_VENTURES, OWNER } from '../data/portfolioData';
+import type { CmsVenture, IconKey, SiteSettings } from '../types/cms';
+import { useResolvedImageUrl } from '../hooks/useResolvedImageUrl';
 import {
   DesignVectorIcon,
   IllustrationVectorIcon,
   LinoStudioVectorIcon,
+  SecurityVectorIcon,
   SoftwareVectorIcon,
 } from './BrandIcons';
 
 interface LinoStudiosSectionProps {
+  settings: SiteSettings;
+  ventures: CmsVenture[];
   onPartnerInquiry: (discipline?: string) => void;
 }
 
-const VENTURE_TO_DISCIPLINE: Record<string, string> = {
-  'Lino Digital Products': 'Software Development',
-  'Lino Brand & Editorial': 'Graphic Design & Identity',
-  'Lino Art & Illustration': 'Digital Illustration',
+const ICON_MAP: Record<IconKey, typeof SoftwareVectorIcon> = {
+  software: SoftwareVectorIcon,
+  security: SecurityVectorIcon,
+  design: DesignVectorIcon,
+  illustration: IllustrationVectorIcon,
+  lino: LinoStudioVectorIcon,
 };
 
-const VENTURE_ICONS: Record<string, typeof SoftwareVectorIcon> = {
-  'Lino Digital Products': SoftwareVectorIcon,
-  'Lino Brand & Editorial': DesignVectorIcon,
-  'Lino Art & Illustration': IllustrationVectorIcon,
-};
-
-export function LinoStudiosSection({ onPartnerInquiry }: LinoStudiosSectionProps) {
+export function LinoStudiosSection({
+  settings,
+  ventures,
+  onPartnerInquiry,
+}: LinoStudiosSectionProps) {
   const [studioImgError, setStudioImgError] = useState(false);
+  const fullName = [settings.firstName, settings.accentMiddleName, settings.lastName]
+    .filter(Boolean)
+    .join(' ');
+  const { src: safeStudioUrl } = useResolvedImageUrl(settings.studioImageUrl);
+
+  useEffect(() => {
+    setStudioImgError(false);
+  }, [safeStudioUrl]);
 
   return (
     <section
@@ -48,24 +60,19 @@ export function LinoStudiosSection({ onPartnerInquiry }: LinoStudiosSectionProps
               id="lino-heading"
               className="font-display headline-balance mt-3 text-4xl font-bold tracking-[-0.03em] text-[var(--lino-ink)] sm:text-5xl lg:text-6xl"
             >
-              Lino Studios
+              {settings.studioName}
             </h2>
             <p className="mt-5 text-base leading-relaxed text-[var(--lino-ink-muted)] text-pretty">
-              Founded and directed by{' '}
-              <span className="font-semibold text-[var(--lino-ink)]">
-                {OWNER.fullName}
-              </span>
-              , Lino Studios brings secure software engineering, distinguished brand
-              architecture, and bespoke digital illustration together under one roof.
+              {settings.studioDescription}
             </p>
 
             {/* Executive credit */}
             <div className="mt-7 border-t border-[var(--lino-border)] pt-5">
               <p className="font-display text-base font-semibold text-[var(--lino-ink)]">
-                {OWNER.fullName}
+                {fullName}
               </p>
               <p className="mt-0.5 text-sm text-[var(--lino-ink-subtle)]">
-                {OWNER.studioRole}
+                {settings.studioRole}
               </p>
             </div>
 
@@ -84,25 +91,26 @@ export function LinoStudiosSection({ onPartnerInquiry }: LinoStudiosSectionProps
           {/* Offset Architectural Studio Visual + Inverted Quote Block */}
           <div className="lg:col-span-7">
             <div className="relative">
-              {/* Subtle architectural offset mat behind image */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -right-3 -bottom-3 hidden h-full w-full rounded-xl border border-[var(--lino-border-strong)] lg:block"
               />
               <div className="relative overflow-hidden rounded-xl border border-[var(--lino-border-strong)] bg-[var(--lino-card-contrast-bg)]">
                 <div className="aspect-[16/10] w-full">
-                  {studioImgError ? (
+                  {studioImgError || !safeStudioUrl ? (
                     <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[var(--lino-card-contrast-bg)] p-8 text-[var(--lino-card-contrast-fg)]">
                       <Compass className="h-10 w-10 opacity-80" aria-hidden="true" />
-                      <p className="font-display text-2xl font-semibold">Lino Studios</p>
+                      <p className="font-display text-2xl font-semibold">
+                        {settings.studioName}
+                      </p>
                       <p className="text-sm opacity-75">
                         Engineering · Design · Visual Direction
                       </p>
                     </div>
                   ) : (
                     <img
-                      src={OWNER.studioImageUrl}
-                      alt="Architectural interior of Lino Studios featuring deep navy wall panels, timber workspace, and grid system design display"
+                      src={safeStudioUrl}
+                      alt={`Architectural workspace of ${settings.studioName}`}
                       referrerPolicy="no-referrer"
                       onError={() => setStudioImgError(true)}
                       className="h-full w-full object-cover"
@@ -113,8 +121,7 @@ export function LinoStudiosSection({ onPartnerInquiry }: LinoStudiosSectionProps
                 {/* High-contrast quote bar paired directly beneath the studio photo */}
                 <div className="bg-[var(--lino-card-contrast-bg)] px-6 py-6 sm:px-8">
                   <blockquote className="font-serif-editorial text-lg italic leading-relaxed text-[var(--lino-card-contrast-fg)] sm:text-xl">
-                    “Strong design earns attention, resilient engineering earns trust,
-                    and thoughtful security keeps what you build standing.”
+                    “{settings.studioQuote}”
                   </blockquote>
                 </div>
               </div>
@@ -131,23 +138,18 @@ export function LinoStudiosSection({ onPartnerInquiry }: LinoStudiosSectionProps
               Core Studio Ventures
             </h3>
             <p className="text-xs text-[var(--lino-ink-subtle)]">
-              Three specialized practices operating under one studio leadership
+              Specialized practices operating under one studio leadership
             </p>
           </div>
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {LINO_VENTURES.map((venture, idx) => {
-              // Cards 1 & 3 (even indices 0, 2) use high-contrast inverted card surface;
-              // Card 2 (middle index 1) uses the matching band surface with crisp hairline border.
-              // In Dark Mode (white Lino band) -> Dark · White · Dark
-              // In Light Mode (dark navy Lino band) -> White · Dark · White
+            {ventures.map((venture, idx) => {
               const isOuterContrastCard = idx % 2 === 0;
-              const targetDiscipline = VENTURE_TO_DISCIPLINE[venture.name];
-              const VentureIcon = VENTURE_ICONS[venture.name] || SoftwareVectorIcon;
+              const VentureIcon = ICON_MAP[venture.iconKey] || SoftwareVectorIcon;
 
               return (
                 <article
-                  key={venture.name}
+                  key={venture.id}
                   className={`group flex flex-col justify-between rounded-xl border p-6 transition-transform duration-200 hover:-translate-y-1 ${
                     isOuterContrastCard
                       ? 'border-transparent bg-[var(--lino-card-contrast-bg)] text-[var(--lino-card-contrast-fg)]'
@@ -208,7 +210,7 @@ export function LinoStudiosSection({ onPartnerInquiry }: LinoStudiosSectionProps
                   >
                     <button
                       type="button"
-                      onClick={() => onPartnerInquiry(targetDiscipline)}
+                      onClick={() => onPartnerInquiry(venture.disciplineTarget)}
                       className="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline cursor-pointer"
                     >
                       <span>Discuss this venture</span>

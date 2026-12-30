@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { ContactSection } from './components/ContactSection';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { HeroSection } from './components/HeroSection';
 import { LinoStudiosSection } from './components/LinoStudiosSection';
@@ -9,7 +11,10 @@ import { ProjectModal } from './components/ProjectModal';
 import { ProjectsSection } from './components/ProjectsSection';
 import { ResumeSection } from './components/ResumeSection';
 import { SkillsSection } from './components/SkillsSection';
-import { INQUIRY_DISCIPLINES, PROJECTS, RESUME_DATA } from './data/portfolioData';
+import { INQUIRY_DISCIPLINES } from './data/portfolioData';
+import { testConnection } from './lib/firebase';
+import { fetchPublicPortfolio, getDefaultPublicPortfolio } from './lib/portfolioStore';
+import type { PublicPortfolioData } from './types/cms';
 import {
   buildResumePdfBytes,
   filterProjects,
@@ -18,12 +23,18 @@ import {
   toggleThemeMode,
   type ProjectCategory,
   type ProjectItem,
-  type SubmittedInquiry,
+  type ResumeData,
   type ThemeMode,
 } from './utils/portfolioLogic';
+import { isAdminRoute } from './utils/portfolioValidation';
+
+const AdminDashboard = lazy(() =>
+  import('./components/admin/AdminDashboard').then((m) => ({
+    default: m.AdminDashboard,
+  }))
+);
 
 const THEME_STORAGE_KEY = 'azibapu-theme';
-const INQUIRIES_STORAGE_KEY = 'azibapu-inquiries';
 
 function loadInitialTheme(): ThemeMode {
   try {
@@ -33,29 +44,47 @@ function loadInitialTheme(): ThemeMode {
   }
 }
 
-function loadSavedInquiries(): SubmittedInquiry[] {
-  try {
-    const raw = localStorage.getItem(INQUIRIES_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(loadInitialTheme);
+  const [pathname, setPathname] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
+  const [portfolio, setPortfolio] = useState<PublicPortfolioData>(
+    getDefaultPublicPortfolio
+  );
   const [activeCategory, setActiveCategory] = useState<ProjectCategory>('All');
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [downloadStatus, setDownloadStatus] = useState<'idle' | 'downloaded'>('idle');
   const [selectedDiscipline, setSelectedDiscipline] = useState<string>(
     INQUIRY_DISCIPLINES[0]
   );
-  const [recentInquiries, setRecentInquiries] = useState<SubmittedInquiry[]>(
-    loadSavedInquiries
-  );
   const orbRef = useRef<HTMLDivElement>(null);
+
+  const onAdminRoute = isAdminRoute(pathname);
+
+  // Listen to browser navigation changes
+  useEffect(() => {
+    const handlePopState = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Verify Firestore reachability once on startup
+  useEffect(() => {
+    void testConnection();
+  }, []);
+
+  // Load live portfolio content on public view (and refresh when leaving admin)
+  useEffect(() => {
+    if (onAdminRoute) return;
+    let active = true;
+    fetchPublicPortfolio().then((data) => {
+      if (active) setPortfolio(data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [onAdminRoute]);
 
   // Sync `.dark` class on documentElement and persist preference
   useEffect(() => {
@@ -72,8 +101,9 @@ export default function App() {
     }
   }, [theme]);
 
-  // Smooth compositor-only gradient spotlight tracking pointer movement (zero layout/paint thrashing)
+  // Smooth compositor-only gradient spotlight tracking pointer movement
   useEffect(() => {
+    if (onAdminRoute) return;
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -87,7 +117,6 @@ export default function App() {
 
     const applyTransform = (x: number, y: number) => {
       if (orbRef.current) {
-        // Offset by half the 680px orb width/height to center on cursor
         orbRef.current.style.transform = `translate3d(${(x - 180).toFixed(1)}px, ${(y - 180).toFixed(1)}px, 0)`;
       }
     };
@@ -119,9 +148,8 @@ export default function App() {
       window.removeEventListener('pointermove', handlePointerMove);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, []);
+  }, [onAdminRoute]);
 
-  // Reset download confirmation label after a brief pause
   useEffect(() => {
     if (downloadStatus !== 'downloaded') return;
     const timer = window.setTimeout(() => setDownloadStatus('idle'), 3000);
@@ -137,9 +165,37 @@ export default function App() {
     }, 320);
   }, []);
 
+  const navigateHome = useCallback(() => {
+    window.history.pushState({}, '', '/');
+    setPathname('/');
+  }, []);
+
+  const projectItems: ProjectItem[] = useMemo(
+    () =>
+      portfolio.projects.map((p) => ({
+        id: p.id,
+        title: p.title,
+        category: p.category,
+        year: p.year,
+        client: p.client,
+        role: p.role,
+        summary: p.summary,
+        overview: p.overview,
+        outcome: p.outcome,
+        deliverables: p.deliverables,
+        tools: p.tools,
+        imageUrl: p.imageUrl || undefined,
+        imageAlt: p.imageAlt,
+        svgVariant: p.svgVariant === 'none' ? undefined : p.svgVariant,
+        featured: p.featured,
+        aspectClass: 'aspect-[4/3]',
+      })),
+    [portfolio.projects]
+  );
+
   const visibleProjects = useMemo(
-    () => filterProjects(PROJECTS, activeCategory),
-    [activeCategory]
+    () => filterProjects(projectItems, activeCategory),
+    [projectItems, activeCategory]
   );
 
   const activeModalIndex = useMemo(() => {
@@ -149,6 +205,37 @@ export default function App() {
 
   const activeProject: ProjectItem | null =
     activeModalIndex >= 0 ? visibleProjects[activeModalIndex] : null;
+
+  const liveResumeData: ResumeData = useMemo(() => {
+    const s = portfolio.settings;
+    const fullName = [s.firstName, s.accentMiddleName, s.lastName]
+      .filter(Boolean)
+      .join(' ')
+      .toUpperCase();
+    return {
+      fullName,
+      roleLine: portfolio.skills.map((sk) => sk.title).join(' · '),
+      email: s.ownerEmail,
+      company: s.studioRole,
+      location: s.location,
+      summary: s.resumeSummary,
+      experience: portfolio.experience.map((e) => ({
+        title: e.title,
+        organization: e.organization,
+        period: e.period,
+        highlights: e.highlights,
+      })),
+      skillGroups: portfolio.skills.map((sk) => ({
+        title: sk.title,
+        items: sk.tooling.split('·').map((i) => i.trim()).filter(Boolean),
+      })),
+      selectedWorks: portfolio.projects.map((p) => ({
+        title: p.title,
+        category: p.category,
+        year: p.year,
+      })),
+    };
+  }, [portfolio]);
 
   const handleSelectCategory = useCallback((category: ProjectCategory) => {
     setActiveCategory(category);
@@ -176,7 +263,7 @@ export default function App() {
   }, [activeModalIndex, visibleProjects]);
 
   const handleDownloadResume = useCallback(() => {
-    const pdfBytes = buildResumePdfBytes(RESUME_DATA);
+    const pdfBytes = buildResumePdfBytes(liveResumeData);
     const buffer = pdfBytes.buffer.slice(
       pdfBytes.byteOffset,
       pdfBytes.byteOffset + pdfBytes.byteLength
@@ -191,7 +278,7 @@ export default function App() {
     document.body.removeChild(anchor);
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setDownloadStatus('downloaded');
-  }, []);
+  }, [liveResumeData]);
 
   const handlePartnerInquiry = useCallback((discipline?: string) => {
     setSelectedDiscipline(discipline || 'Lino Studios Partnership');
@@ -199,81 +286,106 @@ export default function App() {
     contactEl?.scrollIntoView({ behavior: 'smooth' });
   }, []);
 
-  const handleSubmitInquiry = useCallback((inquiry: SubmittedInquiry) => {
-    setRecentInquiries((prev) => {
-      const updated = [inquiry, ...prev].slice(0, 10);
-      try {
-        localStorage.setItem(INQUIRIES_STORAGE_KEY, JSON.stringify(updated));
-      } catch {
-        // Ignore storage errors
-      }
-      return updated;
-    });
-  }, []);
+  if (onAdminRoute) {
+    return (
+      <ErrorBoundary>
+        <Suspense
+          fallback={
+            <div className="portfolio-canvas flex min-h-screen items-center justify-center text-[var(--ink)]">
+              <Loader2 className="h-7 w-7 animate-spin text-[var(--ink-subtle)]" />
+            </div>
+          }
+        >
+          <AdminDashboard
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onNavigateHome={navigateHome}
+          />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
 
   return (
-    <div className="portfolio-canvas relative isolate text-[var(--ink)]">
-      {/* Compositor-only ambient navy gradient glow layer */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
-      >
-        <div ref={orbRef} className="ambient-glow-primary" />
-        <div className="ambient-glow-secondary" />
-      </div>
+    <ErrorBoundary>
+      <div className="portfolio-canvas relative isolate text-[var(--ink)]">
+        {/* Compositor-only ambient navy gradient glow layer */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+        >
+          <div ref={orbRef} className="ambient-glow-primary" />
+          <div className="ambient-glow-secondary" />
+        </div>
 
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-[var(--cta-bg)] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[var(--cta-fg)]"
-      >
-        Skip to content
-      </a>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-[var(--cta-bg)] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[var(--cta-fg)]"
+        >
+          Skip to content
+        </a>
 
-      <Navbar theme={theme} onToggleTheme={handleToggleTheme} />
-
-      <main id="main-content">
-        <HeroSection onDownloadResume={handleDownloadResume} />
-
-        <MarqueeRibbon />
-
-        <ProjectsSection
-          activeCategory={activeCategory}
-          onSelectCategory={handleSelectCategory}
-          projects={visibleProjects}
-          onOpenProject={handleOpenProject}
+        <Navbar
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          brandName={portfolio.settings.shortBrand}
         />
 
-        <LinoStudiosSection onPartnerInquiry={handlePartnerInquiry} />
+        <main id="main-content">
+          <HeroSection
+            settings={portfolio.settings}
+            onDownloadResume={handleDownloadResume}
+          />
 
-        <SkillsSection />
+          <MarqueeRibbon items={portfolio.settings.marqueeItems} />
 
-        <ResumeSection
+          <ProjectsSection
+            activeCategory={activeCategory}
+            onSelectCategory={handleSelectCategory}
+            projects={visibleProjects}
+            onOpenProject={handleOpenProject}
+          />
+
+          <LinoStudiosSection
+            settings={portfolio.settings}
+            ventures={portfolio.ventures}
+            onPartnerInquiry={handlePartnerInquiry}
+          />
+
+          <SkillsSection skills={portfolio.skills} />
+
+          <ResumeSection
+            studioName={portfolio.settings.studioName}
+            experience={portfolio.experience}
+            onDownloadResume={handleDownloadResume}
+            downloadStatus={downloadStatus}
+          />
+
+          <ContactSection
+            settings={portfolio.settings}
+            selectedDiscipline={selectedDiscipline}
+            onDisciplineChange={setSelectedDiscipline}
+          />
+        </main>
+
+        <Footer
+          settings={portfolio.settings}
           onDownloadResume={handleDownloadResume}
-          downloadStatus={downloadStatus}
         />
 
-        <ContactSection
-          selectedDiscipline={selectedDiscipline}
-          onDisciplineChange={setSelectedDiscipline}
-          recentInquiries={recentInquiries}
-          onSubmitInquiry={handleSubmitInquiry}
+        <ProjectModal
+          project={activeProject}
+          positionLabel={
+            activeModalIndex >= 0
+              ? `${activeModalIndex + 1} / ${visibleProjects.length}`
+              : ''
+          }
+          canStep={visibleProjects.length > 1}
+          onClose={handleCloseModal}
+          onPrev={handlePrevProject}
+          onNext={handleNextProject}
         />
-      </main>
-
-      <Footer onDownloadResume={handleDownloadResume} />
-
-      <ProjectModal
-        project={activeProject}
-        positionLabel={
-          activeModalIndex >= 0
-            ? `${activeModalIndex + 1} / ${visibleProjects.length}`
-            : ''
-        }
-        canStep={visibleProjects.length > 1}
-        onClose={handleCloseModal}
-        onPrev={handlePrevProject}
-        onNext={handleNextProject}
-      />
-    </div>
+      </div>
+    </ErrorBoundary>
   );
 }
